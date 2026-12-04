@@ -15,6 +15,7 @@ import com.jpa.biblioteca.repositorios.LibroRepository;
 import com.jpa.biblioteca.repositorios.PrestamoRepository;
 import com.jpa.biblioteca.repositorios.SocioRepository;
 import com.jpa.biblioteca.servicios.BibliotecaService;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootApplication
 public class BibliotecaApplication {
@@ -30,7 +31,8 @@ public class BibliotecaApplication {
 			LibroRepository libroRepo,
 			SocioRepository socioRepo,
 			PrestamoRepository prestamoRepo,
-			BibliotecaService bibliotecaService) {
+			BibliotecaService bibliotecaService,
+			TransactionTemplate txTemplate) {
 
 		return args -> {
 			Scanner sc = new Scanner(System.in);
@@ -84,48 +86,57 @@ public class BibliotecaApplication {
 					}
 
 					case 3 -> {
-						List<Editorial> editoriales = editorialRepo.findAll();
-						if (editoriales.isEmpty()) {
-							System.out.println("Primero debes crear al menos una editorial (Opción 1).");
-							break;
-						}
-
-						System.out.print("ISBN: ");
-						String isbn = sc.nextLine();
-						System.out.print("Título: ");
-						String titulo = sc.nextLine();
-						System.out.print("Año de publicación: ");
-						int anio = Integer.parseInt(sc.nextLine());
-						System.out.print("Número de páginas: ");
-						int paginas = Integer.parseInt(sc.nextLine());
-						System.out.print("Ejemplares disponibles: ");
-						int stock = Integer.parseInt(sc.nextLine());
-
-						Libro libro = new Libro(isbn, titulo, anio, paginas, stock);
-
-						System.out.println("Editoriales disponibles:");
-						editoriales.forEach(e -> System.out.println("  ID " + e.getId() + ": " + e.getNombre()));
-						System.out.print("Elige el ID de la editorial: ");
-						Long idEd = Long.parseLong(sc.nextLine());
-						editorialRepo.findById(idEd).ifPresent(ed -> ed.addLibro(libro));
-
-						List<Autor> autores = autorRepo.findAll();
-						if (!autores.isEmpty()) {
-							System.out.println("Autores disponibles:");
-							autores.forEach(a -> System.out
-									.println("  ID " + a.getId() + ": " + a.getNombre() + " " + a.getApellidos()));
-							System.out.print("Elige el ID del autor (o 0 para omitir): ");
-							Long idAu = Long.parseLong(sc.nextLine());
-							if (idAu != 0) {
-								autorRepo.findById(idAu).ifPresent(libro::addAutor);
+						txTemplate.executeWithoutResult(status -> {
+							List<Editorial> editoriales = editorialRepo.findAll();
+							if (editoriales.isEmpty()) {
+								System.out.println("Primero debes crear al menos una editorial (Opción 1).");
+								return;
 							}
-						}
 
-						libroRepo.save(libro);
-						System.out.println("Libro guardado con ID: " + libro.getId());
+							System.out.print("ISBN: ");
+							String isbn = sc.nextLine();
+							System.out.print("Título: ");
+							String titulo = sc.nextLine();
+							System.out.print("Año de publicación: ");
+							int anio = Integer.parseInt(sc.nextLine());
+							System.out.print("Número de páginas: ");
+							int paginas = Integer.parseInt(sc.nextLine());
+							System.out.print("Ejemplares disponibles: ");
+							int stock = Integer.parseInt(sc.nextLine());
+
+							Libro libro = new Libro(isbn, titulo, anio, paginas, stock);
+
+							System.out.println("Editoriales disponibles:");
+							editoriales.forEach(e -> System.out.println("  ID " + e.getId() + ": " + e.getNombre()));
+							System.out.print("Elige el ID de la editorial: ");
+							Long idEd = Long.parseLong(sc.nextLine());
+							Editorial editorial = editorialRepo.findById(idEd).orElse(null);
+							if (editorial == null) {
+								System.out.println("ID de editorial no válido. Operación cancelada.");
+								return;
+							}
+							editorial.addLibro(libro);
+
+							List<Autor> autores = autorRepo.findAll();
+							if (!autores.isEmpty()) {
+								System.out.println("Autores disponibles:");
+								autores.forEach(a -> System.out
+										.println("  ID " + a.getId() + ": " + a.getNombre() + " " + a.getApellidos()));
+								System.out.print("Elige el ID del autor (o 0 para omitir): ");
+								Long idAu = Long.parseLong(sc.nextLine());
+								if (idAu != 0) {
+									autorRepo.findById(idAu).ifPresent(libro::addAutor);
+								}
+							}
+
+							libroRepo.save(libro);
+							System.out.println("Libro guardado con ID: " + libro.getId());
+						});
 					}
 
 					case 4 -> {
+						System.out.print("DNI del socio: ");
+						String dni = sc.nextLine();
 						System.out.print("Nombre del socio: ");
 						String nombre = sc.nextLine();
 						System.out.print("Apellidos: ");
@@ -133,16 +144,12 @@ public class BibliotecaApplication {
 						System.out.print("Email: ");
 						String email = sc.nextLine();
 
-						System.out.print("Número de carnet (ej. CARNET-005): ");
+						System.out.print("Número de carnet (ej. CARNET-006): ");
 						String numCarnet = sc.nextLine();
 						System.out.print("¿Carnet activo? (true/false): ");
 						boolean activo = Boolean.parseBoolean(sc.nextLine());
 
-						Socio socio = new Socio();
-						socio.setNombre(nombre);
-						socio.setApellidos(apellidos);
-						socio.setEmail(email);
-
+						Socio socio = new Socio(dni, nombre, apellidos, email, LocalDate.now());
 						Carnet carnet = new Carnet(numCarnet, LocalDate.now(), LocalDate.now().plusYears(1), activo);
 						socio.setCarnet(carnet);
 
