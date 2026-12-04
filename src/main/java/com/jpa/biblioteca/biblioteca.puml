@@ -1,0 +1,73 @@
+@startuml biblioteca
+title Modelo 01 - Biblioteca municipal\n(nivel básico)
+
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor<<Entity>> #FFFDE7
+  BorderColor #555555
+}
+hide empty methods
+hide circle
+
+class Editorial <<Entity>> {
+  id : Long [PK]
+  nombre : String [UQ][NN]
+  pais : String
+  web : String
+}
+
+class Autor <<Entity>> {
+  id : Long [PK]
+  nombre : String [NN]
+  apellidos : String [NN]
+  nacionalidad : String
+  fechaNacimiento : LocalDate
+}
+
+class Libro <<Entity>> {
+  id : Long [PK]
+  isbn : String [UQ][NN]
+  titulo : String [NN]
+  anioPublicacion : Integer
+  numPaginas : Integer
+  ejemplaresDisponibles : Integer [NN]
+}
+
+class Socio <<Entity>> {
+  id : Long [PK]
+  dni : String [UQ][NN]
+  nombre : String [NN]
+  apellidos : String [NN]
+  email : String [UQ]
+  fechaAlta : LocalDate [NN]
+}
+
+class Carnet <<Entity>> {
+  id : Long [PK]
+  numero : String [UQ][NN]
+  fechaEmision : LocalDate [NN]
+  fechaCaducidad : LocalDate [NN]
+  activo : boolean [NN]
+}
+
+class Prestamo <<Entity>> {
+  id : Long [PK]
+  fechaPrestamo : LocalDate [NN]
+  fechaDevolucionPrevista : LocalDate [NN]
+  fechaDevolucionReal : LocalDate
+}
+
+Editorial "1" -- "0..*" Libro : publica >
+Autor "1..*" -- "0..*" Libro : escribe >
+Socio "1" -- "1" Carnet : tiene >
+Socio "1" -- "0..*" Prestamo : realiza >
+Libro "1" -- "0..*" Prestamo : se presta en >
+
+legend right
+  [PK] clave primaria (autogenerada)
+  [UQ] valor único
+  [NN] no nulo (obligatorio)
+  Sin marca: atributo opcional (admite null)
+endlegend
+
+@enduml
