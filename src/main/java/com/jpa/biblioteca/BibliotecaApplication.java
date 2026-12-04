@@ -2,6 +2,7 @@ package com.jpa.biblioteca;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Scanner;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
@@ -23,7 +24,7 @@ public class BibliotecaApplication {
 	}
 
 	@Bean
-	CommandLineRunner probarBiblioteca(
+	public CommandLineRunner menuConsola(
 			EditorialRepository editorialRepo,
 			AutorRepository autorRepo,
 			LibroRepository libroRepo,
@@ -32,76 +33,164 @@ public class BibliotecaApplication {
 			BibliotecaService bibliotecaService) {
 
 		return args -> {
-			System.out.println("=== 1. GUARDANDO EDITORIAL, AUTOR Y LIBRO ===");
-			Editorial editorial = new Editorial("Minotauro", "España");
-			editorialRepo.save(editorial);
+			Scanner sc = new Scanner(System.in);
+			int opcion = -1;
 
-			// Si tu constructor de Autor pide 3 parámetros (nombre, nacionalidad,
-			// fechaNacimiento),
-			// sustituye la siguiente línea por:
-			// Autor autor = new Autor("J.R.R. Tolkien", "Británica", LocalDate.of(1892, 1,
-			// 3));
-			Autor autor = new Autor("J.R.R.", "Tolkien", "Británica", LocalDate.of(1892, 1, 3));
-			autorRepo.save(autor);
+			while (opcion != 0) {
+				System.out.println("\n========= GESTIÓN DE BIBLIOTECA =========");
+				System.out.println("1. Añadir Editorial");
+				System.out.println("2. Añadir Autor");
+				System.out.println("3. Añadir Libro");
+				System.out.println("4. Añadir Socio (con Carnet en cascada)");
+				System.out.println("5. Realizar Préstamo");
+				System.out.println("6. Listar Libros y Préstamos Vencidos");
+				System.out.println("0. Salir");
+				System.out.print("Elige una opción: ");
 
-			Libro libro = new Libro("978-8445071403", "El Señor de los Anillos", 1954, 1200, 1);
-			editorial.addLibro(libro);
-			libro.addAutor(autor);
-			libroRepo.save(libro);
+				try {
+					opcion = Integer.parseInt(sc.nextLine());
+				} catch (NumberFormatException e) {
+					System.out.println("Introduce un número válido.");
+					continue;
+				}
 
-			System.out.println("=== 2. GUARDANDO SOCIO + CARNET EN CASCADA (EJERCICIO 3) ===");
-			Socio socioActivo = new Socio("12345678A", "Ana", "García", "ana@email.com", LocalDate.now());
-			Carnet carnetActivo = new Carnet("CARNET-001", LocalDate.now(), LocalDate.now().plusYears(2), true);
-			socioActivo.setCarnet(carnetActivo);
-			socioRepo.save(socioActivo);
+				switch (opcion) {
+					case 1 -> {
+						System.out.print("Nombre de la editorial: ");
+						String nombre = sc.nextLine();
+						System.out.print("País: ");
+						String pais = sc.nextLine();
 
-			Socio socioInactivo = new Socio("87654321B", "Luis", "Pérez", "luis@email.com", LocalDate.now());
-			Carnet carnetInactivo = new Carnet("CARNET-002", LocalDate.now().minusYears(2),
-					LocalDate.now().minusYears(1), false);
-			socioInactivo.setCarnet(carnetInactivo);
-			socioRepo.save(socioInactivo);
+						Editorial editorial = new Editorial();
+						editorial.setNombre(nombre);
+						editorial.setPais(pais);
+						editorialRepo.save(editorial);
+						System.out.println("Editorial guardada con ID: " + editorial.getId());
+					}
 
-			System.out.println("=== 3. PROBANDO PRÉSTAMOS Y VALIDACIONES (EJERCICIO 4) ===");
-			// Caso A: Préstamo válido (deja ejemplaresDisponibles en 0)
-			Prestamo p1 = bibliotecaService.realizarPrestamo(socioActivo.getId(), libro.getId());
-			System.out.println("Préstamo OK -> ID: " + p1.getId());
+					case 2 -> {
+						System.out.print("Nombre del autor: ");
+						String nombre = sc.nextLine();
+						System.out.print("Apellidos: ");
+						String apellidos = sc.nextLine();
+						System.out.print("Nacionalidad: ");
+						String nacionalidad = sc.nextLine();
+						System.out.print("Fecha de nacimiento (YYYY-MM-DD): ");
+						LocalDate fechaNac = LocalDate.parse(sc.nextLine());
 
-			// Caso B: Debe fallar porque ya no quedan ejemplares (stock = 0)
-			try {
-				bibliotecaService.realizarPrestamo(socioActivo.getId(), libro.getId());
-			} catch (IllegalStateException e) {
-				System.out.println("Bloqueado correctamente (sin stock): " + e.getMessage());
+						Autor autor = new Autor(nombre, apellidos, nacionalidad, fechaNac);
+						autorRepo.save(autor);
+						System.out.println("Autor guardado con ID: " + autor.getId());
+					}
+
+					case 3 -> {
+						List<Editorial> editoriales = editorialRepo.findAll();
+						if (editoriales.isEmpty()) {
+							System.out.println("Primero debes crear al menos una editorial (Opción 1).");
+							break;
+						}
+
+						System.out.print("ISBN: ");
+						String isbn = sc.nextLine();
+						System.out.print("Título: ");
+						String titulo = sc.nextLine();
+						System.out.print("Año de publicación: ");
+						int anio = Integer.parseInt(sc.nextLine());
+						System.out.print("Número de páginas: ");
+						int paginas = Integer.parseInt(sc.nextLine());
+						System.out.print("Ejemplares disponibles: ");
+						int stock = Integer.parseInt(sc.nextLine());
+
+						Libro libro = new Libro(isbn, titulo, anio, paginas, stock);
+
+						System.out.println("Editoriales disponibles:");
+						editoriales.forEach(e -> System.out.println("  ID " + e.getId() + ": " + e.getNombre()));
+						System.out.print("Elige el ID de la editorial: ");
+						Long idEd = Long.parseLong(sc.nextLine());
+						editorialRepo.findById(idEd).ifPresent(ed -> ed.addLibro(libro));
+
+						List<Autor> autores = autorRepo.findAll();
+						if (!autores.isEmpty()) {
+							System.out.println("Autores disponibles:");
+							autores.forEach(a -> System.out
+									.println("  ID " + a.getId() + ": " + a.getNombre() + " " + a.getApellidos()));
+							System.out.print("Elige el ID del autor (o 0 para omitir): ");
+							Long idAu = Long.parseLong(sc.nextLine());
+							if (idAu != 0) {
+								autorRepo.findById(idAu).ifPresent(libro::addAutor);
+							}
+						}
+
+						libroRepo.save(libro);
+						System.out.println("Libro guardado con ID: " + libro.getId());
+					}
+
+					case 4 -> {
+						System.out.print("Nombre del socio: ");
+						String nombre = sc.nextLine();
+						System.out.print("Apellidos: ");
+						String apellidos = sc.nextLine();
+						System.out.print("Email: ");
+						String email = sc.nextLine();
+
+						System.out.print("Número de carnet (ej. CARNET-005): ");
+						String numCarnet = sc.nextLine();
+						System.out.print("¿Carnet activo? (true/false): ");
+						boolean activo = Boolean.parseBoolean(sc.nextLine());
+
+						Socio socio = new Socio();
+						socio.setNombre(nombre);
+						socio.setApellidos(apellidos);
+						socio.setEmail(email);
+
+						Carnet carnet = new Carnet(numCarnet, LocalDate.now(), LocalDate.now().plusYears(1), activo);
+						socio.setCarnet(carnet);
+
+						socioRepo.save(socio);
+						System.out.println("Socio y carnet guardados en cascada. ID Socio: " + socio.getId());
+					}
+
+					case 5 -> {
+						System.out.println("Socios registrados:");
+						socioRepo.findAll().forEach(s -> System.out
+								.println("  ID " + s.getId() + ": " + s.getNombre() + " " + s.getApellidos()));
+						System.out.print("ID del socio: ");
+						Long socioId = Long.parseLong(sc.nextLine());
+
+						System.out.println("Libros registrados:");
+						libroRepo.findAll().forEach(l -> System.out.println("  ID " + l.getId() + ": " + l.getTitulo()
+								+ " (Stock: " + l.getEjemplaresDisponibles() + ")"));
+						System.out.print("ID del libro: ");
+						Long libroId = Long.parseLong(sc.nextLine());
+
+						try {
+							Prestamo p = bibliotecaService.realizarPrestamo(socioId, libroId);
+							System.out.println("Préstamo realizado con éxito. ID Préstamo: " + p.getId());
+						} catch (Exception e) {
+							System.out.println("ERROR al prestar: " + e.getMessage());
+						}
+					}
+
+					case 6 -> {
+						System.out.println("\n--- LIBROS EN CATÁLOGO ---");
+						libroRepo.findAll().forEach(l -> System.out.println("ID " + l.getId() + " | " + l.getTitulo()
+								+ " | Stock: " + l.getEjemplaresDisponibles()));
+
+						System.out.println("\n--- PRÉSTAMOS VENCIDOS ---");
+						List<Prestamo> vencidos = prestamoRepo.findPrestamosVencidos();
+						if (vencidos.isEmpty()) {
+							System.out.println("No hay préstamos vencidos.");
+						} else {
+							vencidos.forEach(p -> System.out.println(
+									"Préstamo ID " + p.getId() + " - Prevista: " + p.getFechaDevolucionPrevista()));
+						}
+					}
+
+					case 0 -> System.out.println("Cerrando aplicación...");
+					default -> System.out.println("Opción no válida.");
+				}
 			}
-
-			// Caso C: Debe fallar porque el carnet está inactivo
-			Libro otroLibro = new Libro("978-8445071793", "El Hobbit", 1937, 310, 3);
-			editorial.addLibro(otroLibro);
-			otroLibro.addAutor(autor);
-			libroRepo.save(otroLibro);
-
-			try {
-				bibliotecaService.realizarPrestamo(socioInactivo.getId(), otroLibro.getId());
-			} catch (IllegalStateException e) {
-				System.out.println("Bloqueado correctamente (carnet inactivo): " + e.getMessage());
-			}
-
-			System.out.println("=== 4. PROBANDO CONSULTAS JPQL (EJERCICIOS 5 Y 6) ===");
-			Prestamo vencido = new Prestamo(
-					LocalDate.now().minusDays(20),
-					LocalDate.now().minusDays(5),
-					null);
-			socioActivo.addPrestamo(vencido);
-			otroLibro.addPrestamo(vencido);
-			prestamoRepo.save(vencido);
-
-			List<Prestamo> vencidos = prestamoRepo.findPrestamosVencidos();
-			System.out.println("Préstamos vencidos encontrados: " + vencidos.size());
-
-			List<Libro> librosTolkien = libroRepo.findLibrosPorAutor(autor);
-			System.out.println("Libros de Tolkien ordenados por año:");
-			for (Libro l : librosTolkien) {
-				System.out.println(" - " + l.getAnioPublicacion() + ": " + l.getTitulo());
-			}
+			sc.close();
 		};
 	}
 }
